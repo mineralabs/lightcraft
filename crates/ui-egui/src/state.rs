@@ -31,6 +31,8 @@ pub enum RightPanel {
     Remove,
     Masking,
     RedEye,
+    /// Passport / ID photo sizing: draw chin→crown, crop to a printed size.
+    Passport,
     Versions,
     Activity,
     Keywords,
@@ -41,7 +43,16 @@ pub enum RightPanel {
 
 impl RightPanel {
     pub fn is_edit_tool(self) -> bool {
-        matches!(self, RightPanel::Edit | RightPanel::Profiles | RightPanel::Crop | RightPanel::Remove | RightPanel::Masking | RightPanel::RedEye)
+        matches!(
+            self,
+            RightPanel::Edit
+                | RightPanel::Profiles
+                | RightPanel::Crop
+                | RightPanel::Remove
+                | RightPanel::Masking
+                | RightPanel::RedEye
+                | RightPanel::Passport
+        )
     }
 }
 
@@ -482,6 +493,27 @@ pub enum KeywordingView {
     WillExport,
 }
 
+/// The Passport panel's fields. Millimetres throughout: the printed size is the whole point.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PassportUi {
+    /// Chin→crown on the print (Australia: 32–36).
+    pub head_mm: f64,
+    pub width_mm: f64,
+    pub height_mm: f64,
+    /// Turn the photo so the drawn line stands upright.
+    pub straighten: bool,
+    /// Sheet to tile copies on, one of `lightcraft_engine::passport::PAPERS`.
+    pub paper: String,
+    pub cut_marks: bool,
+}
+
+impl Default for PassportUi {
+    fn default() -> Self {
+        Self { head_mm: 34.0, width_mm: 35.0, height_mm: 45.0, straighten: true, paper: "4x6".into(), cut_marks: true }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UiState {
@@ -677,6 +709,12 @@ pub struct UiState {
     /// Red Eye panel: selected correction, and whether new ones are pet eyes.
     pub eye: usize,
     pub eye_pet: bool,
+    /// Passport tool: the chin→crown line just drawn (normalized, oriented frame). Transient —
+    /// it belongs to the photo on screen, not to the catalog.
+    #[serde(skip)]
+    pub passport_line: Option<(lightcraft_geom::Point, lightcraft_geom::Point)>,
+    /// Passport tool sizes; a user who shoots these keeps the same ones, so they persist.
+    pub passport: PassportUi,
     /// Remove tool: Visualize Spots (high-pass black/white view) and its threshold 0..100.
     pub visualize_spots: bool,
     pub spots_threshold: f32,
@@ -1117,6 +1155,8 @@ impl Default for UiState {
             hdr_visualize: false,
             eye: 0,
             eye_pet: false,
+            passport_line: None,
+            passport: PassportUi::default(),
             visualize_spots: false,
             spots_threshold: 50.0,
             auto_advance: false,

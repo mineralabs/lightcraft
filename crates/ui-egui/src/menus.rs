@@ -118,6 +118,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     ("panel.remove", "Remove", Some("H"), "Window"),
     ("panel.masking", "Masking", Some("M"), "Window"),
     ("panel.redeye", "Red Eye", None, "Window"),
+    ("panel.passport", "Passport Photo", None, "Window"),
     ("panel.presets", "Presets", Some("Shift+P"), "Window"),
     ("panel.info", "Info", Some("I"), "Window"),
     ("panel.keywords", "Keywords", Some("K"), "Window"),
@@ -166,6 +167,8 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     ("dialog.export", "Export…", None, "File"),
     ("dialog.contactSheet", "Contact Sheet PDF…", None, "File"),
     ("app.contactSheet", "Export Contact Sheet PDF", None, ""),
+    ("app.passportPhoto", "Export Passport Photo", None, ""),
+    ("app.passportSheet", "Export Passport Print Sheet", None, ""),
     ("photo.editInPhotoCraft", "Edit in PhotoCraft", Some("Cmd+Shift+E"), "Photo>Edit In"),
     ("photo.editInExternal", "Edit in Other Editor", Some("Cmd+Alt+E"), "Photo>Edit In"),
     // {ids?, app?}: the original files themselves (a raw stays a raw: no render, no copy), opened
@@ -995,6 +998,10 @@ pub fn run_ui_command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Re
             panel(app, &ctx, RightPanel::RedEye, "Red Eye");
             Ok(Value::Null)
         }
+        "panel.passport" => {
+            panel(app, &ctx, RightPanel::Passport, "Passport Photo");
+            Ok(Value::Null)
+        }
         "panel.info" => {
             panel(app, &ctx, RightPanel::Info, "Info");
             Ok(Value::Null)
@@ -1202,6 +1209,34 @@ pub fn run_ui_command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Re
         "dialog.contactSheet" => {
             app.ui.dialog = Some(Dialog::ContactSheet { options: lightcraft_engine::contact_sheet::Options::default() });
             Ok(Value::Null)
+        }
+        "app.passportPhoto" => {
+            let mut params = p.clone();
+            if p.get("path").is_none() {
+                let req = PickRequest::save("Passport Photo", "JPEG", &["jpg"], "Passport Photo.jpg");
+                let paths = match crate::pick::ask(app, id, p, "path", req, |_| None) {
+                    Picked::Now(paths) => paths,
+                    Picked::Later => return Some(Ok(Value::Null)),
+                    Picked::Unavailable => return Some(Err("no save dialog on this platform; supply path".into())),
+                };
+                let Some(path) = paths.first() else { return Some(Ok(Value::Null)) };
+                params["path"] = json!(path);
+            }
+            app.session.execute("passport.photo", &params).map_err(|e| e.to_string())
+        }
+        "app.passportSheet" => {
+            let mut params = p.clone();
+            if p.get("path").is_none() {
+                let req = PickRequest::save("Passport Print Sheet", "JPEG", &["jpg"], "Passport Sheet.jpg");
+                let paths = match crate::pick::ask(app, id, p, "path", req, |_| None) {
+                    Picked::Now(paths) => paths,
+                    Picked::Later => return Some(Ok(Value::Null)),
+                    Picked::Unavailable => return Some(Err("no save dialog on this platform; supply path".into())),
+                };
+                let Some(path) = paths.first() else { return Some(Ok(Value::Null)) };
+                params["path"] = json!(path);
+            }
+            app.session.execute("passport.sheet", &params).map_err(|e| e.to_string())
         }
         "app.contactSheet" => {
             if app.export.is_some() {
@@ -1847,6 +1882,7 @@ pub fn run_ui_command(app: &mut LightcraftApp, id: &str, p: &Value) -> Option<Re
 
 pub fn ui_enabled(app: &LightcraftApp, id: &str) -> bool {
     match id {
+        "app.passportPhoto" | "app.passportSheet" => !cfg!(target_arch = "wasm32") && app.session.active().is_some(),
         "dialog.contactSheet" | "app.contactSheet" => !cfg!(target_arch = "wasm32") && app.session.active().is_some() && app.export.is_none(),
         s if s.starts_with("panel.") || s.starts_with("tool.") || s.starts_with("section.") => app.session.active().is_some() || s == "panel.close",
         "app.export" | "dialog.export" | "dialog.createPreset" | "dialog.rename" | "dialog.captureTime" | "dialog.copySettings" => {

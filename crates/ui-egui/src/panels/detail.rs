@@ -61,6 +61,10 @@ pub enum Gesture {
     Eye {
         a: Point,
     },
+    /// Passport: the chin→crown line being drawn, from the chin at `a` (normalized).
+    HeadLine {
+        a: Point,
+    },
     /// Targeted adjustment drag from `at` (normalized); `acc` = vertical travel not yet applied.
     Targeted {
         at: Point,
@@ -377,7 +381,9 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let d = (*photo.develop).clone();
     // the full-screen preview shows the photo only: no tool overlays
     let right = if fullscreen { RightPanel::None } else { app.ui.right };
-    let crop_tool = right == RightPanel::Crop;
+    // Crop and Passport both measure against the whole photo, so both show it uncropped: a
+    // chin→crown line drawn on an already-cropped view would be measured in the wrong frame.
+    let crop_tool = matches!(right, RightPanel::Crop | RightPanel::Passport);
     let frame = Frame::with_lens(photo.width.max(1) as usize, photo.height.max(1) as usize, &d, !crop_tool, photo.embedded_lens.as_ref());
     let aspect = frame.aspect() as f32;
     let ppp = ui.ctx().pixels_per_point();
@@ -737,7 +743,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         }
     }
     // Cursor selection must also run on gesture frames, when tool input is suppressed.
-    if !matches!(right, RightPanel::Crop | RightPanel::Masking | RightPanel::Remove | RightPanel::RedEye) {
+    if !matches!(right, RightPanel::Crop | RightPanel::Masking | RightPanel::Remove | RightPanel::RedEye | RightPanel::Passport) {
         general_cursor(app, ui, &resp, img_rect, main_area);
     }
     if !navigating {
@@ -746,6 +752,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             RightPanel::Masking => mask_overlay(app, ui, &resp, &map, &d),
             RightPanel::Remove => remove_overlay(app, ui, &resp, &map, &d),
             RightPanel::RedEye => eye_overlay(app, ui, &resp, &map, &d),
+            RightPanel::Passport => head_line_overlay(app, ui, &resp, &map),
             _ => {
                 // side by side / stacked: Before shows the same frame, so a click in its view (white
                 // balance, colour samples, targeted adjustment) means the same point of the photo.
@@ -1636,6 +1643,51 @@ fn guided_overlay(app: &mut LightcraftApp, ui: &mut egui::Ui, resp: &egui::Respo
         if a.dist(b) > 0.02 {
             let (ca, cb) = (frame.transformed_to_corrected(a), frame.transformed_to_corrected(b));
             let _ = app.run("geometry.guides", json!({"guides": [[ca.x, ca.y, cb.x, cb.y]], "add": true}));
+        }
+    }
+}
+
+/// Passport: drag chin→crown. The line is kept in the oriented frame, the same coordinates the
+/// crop rect and the guides use, so the panel can hand it straight to `passport.plan`.
+fn head_line_overlay(app: &mut LightcraftApp, ui: &mut egui::Ui, resp: &egui::Response, map: &CanvasMap) {
+    let p = ui.painter_at(map.rect.expand(8.0));
+    let col = Color32::from_rgb(90, 200, 255);
+    let draw = |chin: Pos2, crown: Pos2| {
+        p.line_segment([chin, crown], Stroke::new(3.0, Color32::from_black_alpha(120)));
+        p.line_segment([chin, crown], Stroke::new(1.5, col));
+        // a bar at each end, across the line, so the chin and crown are easy to place exactly
+        let v = crown - chin;
+        let n = v.length().max(1.0);
+        let across = egui::vec2(-v.y / n, v.x / n) * 9.0;
+        for q in [chin, crown] {
+            p.line_segment([q - across, q + across], Stroke::new(3.0, Color32::from_black_alpha(120)));
+            p.line_segment([q - across, q + across], Stroke::new(1.5, col));
+        }
+    };
+    if let Some((chin, crown)) = app.ui.passport_line {
+        let (a, b) = (map.screen(chin), map.screen(crown));
+        register(ui.ctx(), "passportLine".to_string(), Rect::from_two_pos(a, b));
+        draw(a, b);
+    }
+    ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    // `drag_started` fires on the first movement, by which point the pointer has already left the
+    // chin: the press origin is where the user actually put it.
+    if resp.drag_started()
+        && let Some(q) = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos())
+    {
+        app.gesture = Some(Gesture::HeadLine { a: map.norm(q) });
+    }
+    if let (Some(Gesture::HeadLine { a }), Some(q)) = (&app.gesture, resp.interact_pointer_pos()) {
+        draw(map.screen(*a), q);
+    }
+    if resp.drag_stopped()
+        && let (Some(Gesture::HeadLine { a }), Some(q)) = (app.gesture.clone(), resp.interact_pointer_pos())
+    {
+        app.gesture = None;
+        let b = map.norm(q);
+        // too short to be a measurement; the engine would refuse it anyway
+        if a.dist(b) > 0.02 {
+            app.ui.passport_line = Some((a, b));
         }
     }
 }

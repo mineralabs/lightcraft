@@ -29,6 +29,7 @@ mod merge;
 pub mod metadata;
 pub mod missing;
 mod organize;
+mod passport;
 mod prefs;
 mod preset_files;
 pub mod previews;
@@ -154,6 +155,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(preset_files::specs());
         v.extend(prefs::specs());
         v.extend(export::specs());
+        v.extend(passport::specs());
         v.extend(before::specs());
         v.extend(browse::specs());
         v.extend(missing::specs());
