@@ -31,6 +31,8 @@ pub enum RightPanel {
     Remove,
     Masking,
     RedEye,
+    /// Passport / ID photo sizing: draw chin→crown, crop to a printed size.
+    Passport,
     Versions,
     Activity,
     Keywords,
@@ -45,11 +47,20 @@ impl RightPanel {
     /// A tool that takes the panel's place while it is used (Crop, Remove, Masking, Red Eye): on
     /// closing, the panel shown before it comes back ([`UiState::leave_tool`]).
     pub fn is_tool(self) -> bool {
-        matches!(self, RightPanel::Crop | RightPanel::Remove | RightPanel::Masking | RightPanel::RedEye)
+        matches!(self, RightPanel::Crop | RightPanel::Remove | RightPanel::Masking | RightPanel::RedEye | RightPanel::Passport)
     }
 
     pub fn is_edit_tool(self) -> bool {
-        matches!(self, RightPanel::Edit | RightPanel::Profiles | RightPanel::Crop | RightPanel::Remove | RightPanel::Masking | RightPanel::RedEye)
+        matches!(
+            self,
+            RightPanel::Edit
+                | RightPanel::Profiles
+                | RightPanel::Crop
+                | RightPanel::Remove
+                | RightPanel::Masking
+                | RightPanel::RedEye
+                | RightPanel::Passport
+        )
     }
 }
 
@@ -388,4 +399,25 @@ pub enum KeywordingView {
     Keywords,
     Containing,
     WillExport,
+}
+
+/// The Passport panel's fields. Millimetres throughout: the printed size is the whole point.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PassportUi {
+    /// Chin→crown on the print (Australia: 32–36).
+    pub head_mm: f64,
+    pub width_mm: f64,
+    pub height_mm: f64,
+    /// Turn the photo so the drawn line stands upright.
+    pub straighten: bool,
+    /// Sheet to tile copies on, one of `lightcraft_engine::passport::PAPERS`.
+    pub paper: String,
+    pub cut_marks: bool,
+}
+
+impl Default for PassportUi {
+    fn default() -> Self {
+        Self { head_mm: 34.0, width_mm: 35.0, height_mm: 45.0, straighten: true, paper: "4x6".into(), cut_marks: true }
+    }
 }

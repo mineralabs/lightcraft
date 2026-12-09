@@ -1186,6 +1186,10 @@ fn ui_commands_7(app: &mut LightcraftApp, ctx: &egui::Context, id: &str, p: &Val
             panel(app, ctx, RightPanel::RedEye, "Red Eye");
             Ok(Value::Null)
         }
+        "panel.passport" => {
+            panel(app, ctx, RightPanel::Passport, "Passport Photo");
+            Ok(Value::Null)
+        }
         "panel.info" => {
             panel(app, ctx, RightPanel::Info, "Info");
             Ok(Value::Null)
@@ -1478,6 +1482,34 @@ fn ui_commands_9(app: &mut LightcraftApp, _ctx: &egui::Context, id: &str, p: &Va
                 params["path"] = json!(path);
             }
             crate::export_task::start_print(app, &params)
+        }
+        "app.passportPhoto" => {
+            let mut params = p.clone();
+            if p.get("path").is_none() {
+                let req = PickRequest::save("Passport Photo", "JPEG", &["jpg"], "Passport Photo.jpg");
+                let paths = match crate::pick::ask(app, id, p, "path", req, |_| None) {
+                    Picked::Now(paths) => paths,
+                    Picked::Later => return Some(Ok(Value::Null)),
+                    Picked::Unavailable => return Some(Err("no save dialog on this platform; supply path".into())),
+                };
+                let Some(path) = paths.first() else { return Some(Ok(Value::Null)) };
+                params["path"] = json!(path);
+            }
+            app.session.execute("passport.photo", &params).map_err(|e| e.to_string())
+        }
+        "app.passportSheet" => {
+            let mut params = p.clone();
+            if p.get("path").is_none() {
+                let req = PickRequest::save("Passport Print Sheet", "JPEG", &["jpg"], "Passport Sheet.jpg");
+                let paths = match crate::pick::ask(app, id, p, "path", req, |_| None) {
+                    Picked::Now(paths) => paths,
+                    Picked::Later => return Some(Ok(Value::Null)),
+                    Picked::Unavailable => return Some(Err("no save dialog on this platform; supply path".into())),
+                };
+                let Some(path) = paths.first() else { return Some(Ok(Value::Null)) };
+                params["path"] = json!(path);
+            }
+            app.session.execute("passport.sheet", &params).map_err(|e| e.to_string())
         }
         "app.contactSheet" => {
             if app.export.is_some() {

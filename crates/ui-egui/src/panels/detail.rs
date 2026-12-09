@@ -61,7 +61,7 @@ pub use look_ahead::LookAhead;
 pub(crate) use look_ahead::{Prepare, look_ahead};
 use masks::{RegionContext, RegionEdit, color_range_pick, mask_overlay, region_overlay};
 pub(crate) use retouch::spot_brush;
-use retouch::{eye_overlay, remove_overlay};
+use retouch::{eye_overlay, head_line_overlay, remove_overlay};
 pub(crate) use window::overlay_supports_window;
 use window::{WindowCtx, WindowView, draw_window, request_window};
 
@@ -131,6 +131,10 @@ pub enum Gesture {
     Eye {
         a: Point,
     },
+    /// Passport: the chin→crown line being drawn, from the chin at `a` (normalized).
+    HeadLine {
+        a: Point,
+    },
     /// Targeted adjustment drag from `at` (normalized); `acc` = vertical travel not yet applied.
     Targeted {
         at: Point,
@@ -169,7 +173,9 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let d = (*photo.develop).clone();
     // the full-screen preview shows the photo only: no tool overlays
     let right = if fullscreen { RightPanel::None } else { app.ui.right };
-    let crop_tool = right == RightPanel::Crop;
+    // Crop and Passport both measure against the whole photo, so both show it uncropped: a
+    // chin→crown line drawn on an already-cropped view would be measured in the wrong frame.
+    let crop_tool = matches!(right, RightPanel::Crop | RightPanel::Passport);
     let frame = Frame::with_lens(photo.width.max(1) as usize, photo.height.max(1) as usize, &d, !crop_tool, photo.embedded_lens.as_deref());
     let aspect = frame.aspect() as f32;
     let ppp = ui.ctx().pixels_per_point();
@@ -368,7 +374,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
     let over = OverPhoto { photo: &photo, d: &d, map: &map, canvas, img_rect, fullscreen, crop_tool };
     photo_overlays(app, ui, &p, &over);
     // Cursor selection must also run on gesture frames, when tool input is suppressed.
-    if !matches!(right, RightPanel::Crop | RightPanel::Masking | RightPanel::Remove | RightPanel::RedEye) {
+    if !matches!(right, RightPanel::Crop | RightPanel::Masking | RightPanel::Remove | RightPanel::RedEye | RightPanel::Passport) {
         general_cursor(app, ui, &resp, img_rect, main_area);
     }
     if !navigating {
@@ -456,7 +462,7 @@ fn face_boxes(
     let people = if app.ui.name_edit.is_some() { app.caches.person_names(&app.session.catalog) } else { Default::default() };
     // while the name box is open and recognition is not set up, the box offers the next step
     let setup = if app.ui.name_edit.is_some() { super::faces::setup(app, ui.ctx()) } else { super::faces::Setup::Running };
-    let movable = !matches!(app.ui.right, RightPanel::Crop | RightPanel::Masking | RightPanel::Remove | RightPanel::RedEye);
+    let movable = !matches!(app.ui.right, RightPanel::Crop | RightPanel::Masking | RightPanel::Remove | RightPanel::RedEye | RightPanel::Passport);
     let regions = RegionContext { photo, orient: d.orientation, hints: hints.as_deref(), people: &people, setup, movable };
     match region_overlay(ui, p, map, &regions, &mut app.ui.name_edit) {
         Some(RegionEdit::SetUp) => {
@@ -786,6 +792,7 @@ fn tool_interaction(app: &mut LightcraftApp, ui: &mut egui::Ui, resp: &egui::Res
         RightPanel::Masking => mask_overlay(app, ui, resp, map, d, if tv.split { v.main_area } else { v.canvas }),
         RightPanel::Remove => remove_overlay(app, ui, resp, map, d),
         RightPanel::RedEye => eye_overlay(app, ui, resp, map, d),
+        RightPanel::Passport => head_line_overlay(app, ui, resp, map),
         RightPanel::Edit if app.ui.tool == "lensBlurShape" => lens_blur_shape_overlay(app, ui, resp, map, d),
         RightPanel::Edit if app.ui.tool.starts_with("lensBlur") => lens_blur_brush_overlay(app, ui, resp, map, d),
         _ => {
@@ -1143,7 +1150,9 @@ fn prefetch_slot(at: usize) -> Slot {
 /// culling a folder or browsing the library.
 pub fn prep_mode(app: &LightcraftApp) -> lightcraft_engine::prep::Mode {
     match app.ui.right {
-        RightPanel::Edit | RightPanel::Crop | RightPanel::Remove | RightPanel::Masking | RightPanel::RedEye => lightcraft_engine::prep::Mode::Develop,
+        RightPanel::Edit | RightPanel::Crop | RightPanel::Remove | RightPanel::Masking | RightPanel::RedEye | RightPanel::Passport => {
+            lightcraft_engine::prep::Mode::Develop
+        }
         _ => lightcraft_engine::prep::Mode::of(&app.session),
     }
 }

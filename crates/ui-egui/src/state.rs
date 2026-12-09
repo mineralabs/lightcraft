@@ -16,8 +16,8 @@ pub use settings::{
 };
 pub use view::{
     BRIEF_INFO_SECS, BeforeAfter, BriefInfo, CLICK_ZOOMS, CropOverlay, FOCUS_KEYWORDS_PASSES, InfoOverlay, KeywordingView, LEFT_WIDTH, LayoutImage,
-    LightsOut, LoupeInfo, LoupeInfoField, MIN_PHOTO_WIDTH, PanelWidth, RIGHT_WIDTH, RightPanel, THUMB_SIZE_MAX, THUMB_SIZE_MIN, THUMB_SIZE_STEP,
-    ToolOverlay, ViewMode, Zoom,
+    LightsOut, LoupeInfo, LoupeInfoField, MIN_PHOTO_WIDTH, PanelWidth, PassportUi, RIGHT_WIDTH, RightPanel, THUMB_SIZE_MAX, THUMB_SIZE_MIN,
+    THUMB_SIZE_STEP, ToolOverlay, ViewMode, Zoom,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -334,6 +334,12 @@ pub struct UiState {
     /// Red Eye panel: selected correction, and whether new ones are pet eyes.
     pub eye: usize,
     pub eye_pet: bool,
+    /// Passport tool: the chin→crown line just drawn (normalized, oriented frame). Transient —
+    /// it belongs to the photo on screen, not to the catalog.
+    #[serde(skip)]
+    pub passport_line: Option<(lightcraft_geom::Point, lightcraft_geom::Point)>,
+    /// Passport tool sizes; a user who shoots these keeps the same ones, so they persist.
+    pub passport: PassportUi,
     /// Remove tool: Visualize Spots (high-pass black/white view) and its threshold 0..100.
     pub visualize_spots: bool,
     pub spots_threshold: f32,
@@ -676,6 +682,8 @@ impl Default for UiState {
             hdr_visualize: false,
             eye: 0,
             eye_pet: false,
+            passport_line: None,
+            passport: PassportUi::default(),
             visualize_spots: false,
             spots_threshold: 50.0,
             auto_advance: false,

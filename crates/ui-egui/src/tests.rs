@@ -109,6 +109,7 @@ mod open_lightroom;
 mod panel_keys;
 mod panel_restore;
 pub(super) mod panels;
+mod passport;
 mod ported_fills;
 mod preset_favorites;
 mod preset_import;

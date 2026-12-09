@@ -348,3 +348,55 @@ pub(super) fn eye_overlay(app: &mut LightcraftApp, ui: &mut egui::Ui, resp: &egu
         app.ui.eye = i;
     }
 }
+
+// ---------------------------------------------------------------------- passport
+
+/// Passport: drag chin→crown. The line is kept in the oriented frame, the same coordinates the
+/// crop rect and the guides use, so the panel can hand it straight to `passport.plan`.
+pub(super) fn head_line_overlay(app: &mut LightcraftApp, ui: &mut egui::Ui, resp: &egui::Response, map: &CanvasMap) {
+    let p = ui.painter_at(map.rect.expand(8.0));
+    let col = Color32::from_rgb(90, 200, 255);
+    let draw = |chin: Pos2, crown: Pos2| {
+        p.line_segment([chin, crown], Stroke::new(3.0, Color32::from_black_alpha(120)));
+        p.line_segment([chin, crown], Stroke::new(1.5, col));
+        // a bar at each end, across the line, so the chin and crown are easy to place exactly
+        let v = crown - chin;
+        let n = v.length().max(1.0);
+        let across = vec2(-v.y / n, v.x / n) * 9.0;
+        for q in [chin, crown] {
+            p.line_segment([q - across, q + across], Stroke::new(3.0, Color32::from_black_alpha(120)));
+            p.line_segment([q - across, q + across], Stroke::new(1.5, col));
+        }
+    };
+    if let Some((chin, crown)) = app.ui.passport_line {
+        let (a, b) = (map.screen(chin), map.screen(crown));
+        register(ui, "passportLine", Rect::from_two_pos(a, b));
+        draw(a, b);
+    }
+    if resp.hover_pos().is_some() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
+    // `drag_started` fires on the first movement, by which point the pointer has already left the
+    // chin: the press origin is where the user actually put it.
+    if resp.drag_started()
+        && let Some(q) = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos())
+    {
+        app.gesture = Some(Gesture::HeadLine { a: map.norm(q) });
+    }
+    if let Some(Gesture::HeadLine { a }) = app.gesture
+        && let Some(q) = resp.interact_pointer_pos()
+    {
+        draw(map.screen(a), q);
+    }
+    if resp.drag_stopped()
+        && let Some(Gesture::HeadLine { a }) = app.gesture
+        && let Some(q) = resp.interact_pointer_pos()
+    {
+        app.gesture = None;
+        let b = map.norm(q);
+        // too short to be a measurement; the engine would refuse it anyway
+        if a.dist(b) > 0.02 {
+            app.ui.passport_line = Some((a, b));
+        }
+    }
+}

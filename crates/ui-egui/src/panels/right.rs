@@ -15,6 +15,7 @@ mod crop;
 mod history;
 mod info;
 mod keywords;
+mod passport;
 
 #[cfg(test)]
 use crop::aspect_label;
@@ -28,6 +29,7 @@ use info::info;
 pub(crate) use info::mixed_meta;
 pub(crate) use keywords::forget_stale_enter_keywords;
 use keywords::keywords;
+use passport::passport;
 
 /// The right column's scroll area for `panel`: one per panel, the same with or without a selected photo (the
 /// Keywords panel shows its list either way).
@@ -109,6 +111,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                 RightPanel::Remove => remove(app, ui, id),
                 RightPanel::Masking => super::masking::show(app, ui, id),
                 RightPanel::RedEye => red_eye(app, ui, id),
+                RightPanel::Passport => passport(app, ui, id),
                 RightPanel::Info => info(app, ui, id),
                 RightPanel::Keywords => keywords(app, ui, id),
                 RightPanel::Versions => versions(app, ui, id),
