@@ -2,7 +2,7 @@
 
 `crates/engine/src/passport.rs` (layer L3, no UI dependencies) does the geometry and composes the
 print sheet; `crates/engine/src/cmd/passport.rs` is the dispatch layer; the desktop UI adds a
-**Passport Photo** tool to the tool rail where the chin→crown line is drawn.
+**Passport Photo** panel, opened from the Photo menu, where the chin→crown line is drawn.
 
 Passport standards size the **head**, not the frame. Australia asks for 32–36 mm from chin to crown
 on a 35–40 × 45–50 mm photo; Canada for 31–36 mm on 50 × 70 mm. No aspect-ratio crop can express
@@ -12,7 +12,7 @@ the crop is solved for.
 
 ## Using it
 
-1. Open a photo in Detail and pick **Passport Photo** in the tool rail (*Window ▸ Passport Photo*).
+1. Open a photo in Detail and choose *Photo ▸ Passport Photo…*.
    The loupe shows the photo **uncropped**, as the Crop tool does: the line is measured against the
    whole frame, so a line drawn on an already-cropped view would be measured in the wrong one.
 2. **Drag from the chin to the top of the head.** A bar at each end marks where the two points
