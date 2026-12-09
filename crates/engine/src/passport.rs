@@ -116,6 +116,9 @@ pub fn plan(chin: Point, crown: Point, w: f64, h: f64, spec: &Spec) -> Result<Pl
         return Err("the chin and crown points must be numbers".into());
     }
     let (cp, kp) = (Point::new(chin.x * w, chin.y * h), Point::new(crown.x * w, crown.y * h));
+    // The line measures the same whichever end it was drawn from, and in an upright photo the chin
+    // is the lower end: a line dragged from the crown down is taken the other way round.
+    let (cp, kp) = if cp.y < kp.y { (kp, cp) } else { (cp, kp) };
     let (dx, dy) = (cp.x - kp.x, cp.y - kp.y);
     let len = dx.hypot(dy);
     // Anything this short is a stray click rather than a measurement.
@@ -476,6 +479,14 @@ mod tests {
         let m = Affine::rotate_about(p.geometry.angle.to_radians(), Point::new(w / 2.0, h / 2.0));
         let (c, k) = (m.apply(Point::new(0.55 * w, 0.70 * h)), m.apply(Point::new(0.45 * w, 0.30 * h)));
         assert!((c.x - k.x).abs() < 1e-6, "{} vs {}", c.x, k.x);
+    }
+
+    #[test]
+    fn a_line_drawn_from_the_crown_down_plans_the_same_crop() {
+        let spec = Spec::default();
+        let up = plan(pt(0.55, 0.70), pt(0.45, 0.30), 2000.0, 2000.0, &spec).unwrap();
+        let down = plan(pt(0.45, 0.30), pt(0.55, 0.70), 2000.0, 2000.0, &spec).unwrap();
+        assert_eq!(up, down);
     }
 
     #[test]
